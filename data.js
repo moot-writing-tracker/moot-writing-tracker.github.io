@@ -1,4 +1,4 @@
-const CHECKED = "7 November 2026";
+const CHECKED = "26 December 2026";
 const ITEMS = [
 /* ---------------- JOURNAL SUBMISSIONS (draft) ---------------- */
 {"t": "j", "name": "Makerere Law Journal", "about": "The paper is submitted to the Makerere Law Journal.", "org": "Makerere Law Society, Makerere University School of Law", "area": "Uganda", "topics": ["General"], "state": "open", "src": "official", "dates": [], "prize": "Publication in Makerere Law Journal.", "note": "This journal takes papers on a rolling basis, so you submit any time.\nSee the website for how to submit.", "link": "https://makererelawjournal.org/", "rolling": true, "expect": "Rolling: submit any time"},
