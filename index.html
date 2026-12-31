@@ -262,6 +262,16 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
   .ph{flex-wrap:wrap}
 }
 @media (prefers-reduced-motion:reduce){.tk-in{animation:none}.live i{animation:none}.stack i{transition:none}}
+
+.factline{display:block;font-size:15px;margin-top:3px;color:var(--muted)}
+.factline a{font-weight:600}
+.optools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;margin:4px 0 14px}
+.topics[hidden]{display:none}
+.optools .sugg{margin-left:auto}
+.optools .topics{margin:0}
+.sugg{border:1px solid var(--accent);background:var(--bg);color:var(--accent);font-size:16px;font-weight:600;padding:6px 14px;border-radius:4px;text-decoration:none}
+.sugg:hover{background:var(--accent-soft)}
+@media (max-width:700px){tr.row td.c-mm.o{font-size:15px}}
 </style>
 </head>
 <body>
@@ -281,6 +291,7 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
     <a href="#moots" data-t="m">Moot Competitions <span id="n-m"></span></a>
     <a href="#writing" data-t="w">Writing Competitions <span id="n-w"></span></a>
     <a href="#journals" data-t="j">Journal Submissions <span id="n-j"></span></a>
+    <a href="#opportunities" data-t="o">Opportunities <span id="n-o"></span></a>
   </nav>
 
   <section class="kpis" id="kpis" aria-label="Summary"></section>
@@ -309,6 +320,11 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
   </div>
 
   <div class="topics" id="topics" role="group" aria-label="Journal topics" hidden></div>
+
+  <div class="optools" id="optools">
+    <div class="topics" id="groups" role="group" aria-label="Opportunity groups"></div>
+    <a class="sugg" id="suggest" href="https://forms.gle/eWjhDppwtxZXuHmn8" target="_blank" rel="noopener">Suggest an entry</a>
+  </div>
 
   <div class="listbar" id="listbar" hidden></div>
 
@@ -355,7 +371,7 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
   </section>
 </div>
 
-<script src="data.js?v=202612311910"></script>
+<script src="data.js?v=202612311930"></script>
 <script>
 (function(){
   const MS=86400000, today=new Date(); today.setHours(0,0,0,0);
@@ -383,12 +399,12 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
   const LABEL={rolling:["Rolling","var(--up)"],open:["Open","var(--up)"],soon:["Closing soon","var(--red)"],upcoming:["Dates set","var(--accent)"],expected:["Expected","var(--off)"],closed:["Closed","var(--off)"],unknown:["No call yet","var(--off)"]};
   const SRC={official:["Checked on official page","var(--up)"],listing:["Checked on a listing site","var(--warn)"],calendar:["Not yet confirmed online","var(--off)"]};
 
-  const fromHash=()=>location.hash==="#writing"?"w":location.hash==="#journals"?"j":"m";
-  const TN={m:"Moot competitions",w:"Writing competitions",j:"Journal submissions"}, HASH={m:"#moots",w:"#writing",j:"#journals"};
-  let TP="any", T=fromHash(), S="all", Q="", SORT=null, DIR="asc", Y=today.getFullYear();
+  const fromHash=()=>location.hash==="#writing"?"w":location.hash==="#journals"?"j":location.hash==="#opportunities"?"o":"m";
+  const TN={m:"Moot competitions",w:"Writing competitions",j:"Journal submissions",o:"Opportunities"}, HASH={m:"#moots",w:"#writing",j:"#journals",o:"#opportunities"};
+  let OG="any", TP="any", T=fromHash(), S="all", Q="", SORT=null, DIR="asc", Y=today.getFullYear();
   const OPEN=new Set();
   const view=()=>ITEMS.filter(i=>i.t===T);
-  const short=n=>n.replace(/\s*\(.*?\)\s*/g," ").replace(/ International| Competition| Moot Court| Writing| Essay/g,"").trim();
+  const short=n=>OPPS.some(o=>o.name===n)?n.replace(/\s*\(.*?\)\s*/g," ").trim():n.replace(/\s*\(.*?\)\s*/g," ").replace(/ International| Competition| Moot Court| Writing| Essay/g,"").trim();
 
   /* memorial and national round facts */
   const MEMO=/memori|memorand|memo|written submission|written phase/i, NAT=/national|regional|africa round/i;
@@ -432,10 +448,11 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
     document.getElementById("n-m").textContent=ITEMS.filter(i=>i.t==="m").length;
     document.getElementById("n-w").textContent=ITEMS.filter(i=>i.t==="w").length;
     document.getElementById("n-j").textContent=ITEMS.filter(i=>i.t==="j").length;
+    document.getElementById("n-o").textContent=ITEMS.filter(i=>i.t==="o").length;
     document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current",a.dataset.t===T?"page":"false"));
-    document.getElementById("col5").textContent=T==="m"?"Memorial / Orals":T==="j"?"Region / Topics":"Area";
+    document.getElementById("col5").textContent=T==="m"?"Memorial / Orals":T==="j"?"Region / Topics":T==="o"?"Group / Place":"Area";
     renderTopics();
-    document.getElementById("colname").textContent=T==="j"?"Journal":"Competition";
+    document.getElementById("colname").textContent=T==="j"?"Journal":T==="o"?"Opportunity":"Competition";
   }
 
   function ticker(){
@@ -481,8 +498,9 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
   }
   function renderBoard(){
     let rows=SV?view().filter(i=>SHARED.has(code(i.name))):view().filter(i=>S==="all"||(S==="mine"?mine[i.name]:i.group===S));
+    if(T==="o"&&OG!=="any") rows=rows.filter(i=>i.g===OG);
     if(T==="j"&&TP!=="any") rows=rows.filter(i=>(i.topics||[]).includes(TP));
-    if(Q){const q=Q.toLowerCase();rows=rows.filter(i=>(i.name+" "+i.org+" "+i.area+" "+(i.topics||[]).join(" ")+" "+(i.about||"")).toLowerCase().includes(q));}
+    if(Q){const q=Q.toLowerCase();rows=rows.filter(i=>(i.name+" "+i.org+" "+i.area+" "+(i.topics||[]).join(" ")+" "+(i.about||"")+" "+(i.g||"")+" "+(i.level||"")).toLowerCase().includes(q));}
     const rank={open:0,up:1,exp:2,closed:3};
     const byDate=(a,b)=>(a.nextD?a.nextD.d:"9999")<(b.nextD?b.nextD.d:"9999")?-1:(a.nextD?a.nextD.d:"9999")>(b.nextD?b.nextD.d:"9999")?1:0;
     if(SORT==="name") rows.sort((a,b)=>a.name.localeCompare(b.name));
@@ -505,6 +523,7 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
         const st=stage(it); lab=st.lab;
         c5=st.txt?`<span class="mm ${st.set?"set":"est"}"><small class="mml">${st.lab}</small>${esc(st.txt)}</span>`:`<span class="mm est">Not announced</span>`;
       } else if(it.t==="j") c5=`<span class="jt"><b>${esc(it.area)}</b>${esc((it.topics||[]).join(", "))}</span>`;
+      else if(it.t==="o") c5=`<span class="jt"><b>${esc(it.g)}</b>${esc(it.area)}</span>`;
       else c5=`<span class="mm">${esc(it.area)}</span>`;
       const open=OPEN.has(it.id);
       return `<tr class="row ${it.t}${open?" open":""}" id="${it.id}" data-id="${it.id}" tabindex="0" aria-expanded="${open}">
@@ -513,10 +532,15 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
         <td class="c-nx nx">${nextLabel(it)}</td>
         <td class="c-dt dt num">${it.nextD?(it.nextD.approx||fmt(it.nextD.d)):"--"}</td>
         <td class="c-tm tm r ${tcls}">${n===null?(it.s==="rolling"?`<b class="any">Any time</b><small>Rolling</small>`:`<b class="num">--</b><small>No date</small>`):`<b class="num">${n}</b><small>${n===1?"day":"days"}</small>`}</td>
-        <td class="c-mm" data-lab="${lab}">${c5}</td>
+        <td class="c-mm ${it.t}" data-lab="${lab}">${c5}</td>
         <td class="c-ar"><button class="rsave star" data-k="${esc(it.name)}" aria-pressed="${!!mine[it.name]}" aria-label="${mine[it.name]?"Remove from my list":"Save to my list"}">${mine[it.name]?"★ Saved":"☆ Save"}</button><span class="ar">›</span></td>
       </tr>${open?detail(it):""}`;
     }).join("");
+  }
+  function mootFacts(it){
+    const f=FACTS[it.name];
+    if(!f) return "No public link found yet";
+    return f.url?`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.txt)}</a>${f.more?`. ${esc(f.more)}`:""}`:esc(f.txt);
   }
   function detail(it){
     const dl=it.dates.slice().sort((a,b)=>a.d<b.d?-1:1).map(x=>`<li class="${days(x.d)<0?"past":""}${it.nextD===x?" hit":""}"><time class="num" datetime="${x.d}">${x.approx?esc(x.approx):fmt(x.d)}</time><span>${esc(x.l)}${!x.approx&&days(x.d)>=0?`<a class="gcal" href="${gcal(it,x)}" target="_blank" rel="noopener">+ Google Calendar</a>`:""}</span></li>`).join("");
@@ -525,11 +549,13 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
     if(it.t==="m"){const m=findEv(it,MEMO),n=findEv(it,NAT);
       facts=`<dt>Memorial</dt><dd>${m?esc(m.txt):"Date not announced"}</dd>`;
       if(n||it.nat) facts+=`<dt>National round</dt><dd>${esc(n&&n.set?n.txt:(it.nat||n.txt))}</dd>`;}
+    if(it.t==="m") facts+=`<dt>Moot facts</dt><dd>${mootFacts(it)}</dd>`;
+    if(it.t==="o") facts+=`<dt>Group</dt><dd>${esc(it.g)}</dd><dt>Level</dt><dd>${esc(it.level)}</dd><dt>Place</dt><dd>${esc(it.area)}</dd>`;
     if(it.t==="j") facts+=`<dt>Region</dt><dd>${esc(it.area)}</dd><dt>Topics</dt><dd>${esc((it.topics||[]).join(", "))}</dd>`;
     const [st,sc]=SRC[it.src]; const on=!!mine[it.name];
     return `<tr class="det"><td colspan="7"><div class="dgrid">
       <div>${it.about?`<p class="about">${esc(it.about)}</p>`:""}
-        <dl class="dl2">${facts}${it.who?`<dt>Eligibility</dt><dd>${esc(it.who)}</dd>`:""}${it.prize?`<dt>${it.t==="j"?"Publication":"Prize"}</dt><dd>${esc(it.prize)}</dd>`:""}${it.note?`<dt>Notes</dt><dd>${esc(it.note).replace(/\n/g,"<br>")}${it.t==="j"&&it.link&&!it.nosite?`<br>Visit the website for more details: <a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link.replace(/^https?:\/\//,"").replace(/\/$/,""))}</a>`:""}${it.archive?`<br>Read past issues: <a href="${esc(it.archive)}" target="_blank" rel="noopener">${esc(it.archive.replace(/^https?:\/\//,"").replace(/\/$/,""))}</a>${it.access?` (${esc(it.access)})`:""}`:""}</dd>`:""}${it.winners?`<dt>Past winners (${esc(it.winners.year)})</dt><dd>${it.winners.list.map(w=>`${esc(w.place)}: ${esc(w.name)}, ${w.url?`<a href="${esc(w.url)}" target="_blank" rel="noopener">“${esc(w.title)}”</a>`:`“${esc(w.title)}”`}`).join("<br>")}${it.winners.more?`<br>Earlier winners (${esc(it.winners.moreYears)}): <a href="${esc(it.winners.more)}" target="_blank" rel="noopener">see the competition page</a>`:""}</dd>`:""}</dl>
+        <dl class="dl2">${facts}${it.who?`<dt>Eligibility</dt><dd>${esc(it.who)}</dd>`:""}${it.prize?`<dt>${it.t==="j"?"Publication":it.t==="o"?"Funding":"Prize"}</dt><dd>${esc(it.prize)}</dd>`:""}${it.note?`<dt>Notes</dt><dd>${esc(it.note).replace(/\n/g,"<br>")}${it.t==="j"&&it.link&&!it.nosite?`<br>Visit the website for more details: <a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link.replace(/^https?:\/\//,"").replace(/\/$/,""))}</a>`:""}${it.archive?`<br>Read past issues: <a href="${esc(it.archive)}" target="_blank" rel="noopener">${esc(it.archive.replace(/^https?:\/\//,"").replace(/\/$/,""))}</a>${it.access?` (${esc(it.access)})`:""}`:""}</dd>`:""}${it.winners?`<dt>Past winners (${esc(it.winners.year)})</dt><dd>${it.winners.list.map(w=>`${esc(w.place)}: ${esc(w.name)}, ${w.url?`<a href="${esc(w.url)}" target="_blank" rel="noopener">“${esc(w.title)}”</a>`:`“${esc(w.title)}”`}`).join("<br>")}${it.winners.more?`<br>Earlier winners (${esc(it.winners.moreYears)}): <a href="${esc(it.winners.more)}" target="_blank" rel="noopener">see the competition page</a>`:""}</dd>`:""}</dl>
         <div class="dfoot">${it.link?`<a href="${esc(it.link)}" target="_blank" rel="noopener">Official page ↗</a>`:""}<span class="src" style="--c:${sc}">${st}</span><button class="star" data-k="${esc(it.name)}" aria-pressed="${on}">${on?"On my list":"Add to my list"}</button>${upDates(it).length?`<button class="calbtn" data-ics="${esc(it.name)}">Add dates to calendar</button>`:""}</div>
       </div>
       <div><h4>Key dates</h4><ul class="kd">${dl||""}${exp}</ul>${!dl&&!exp&&it.expect?`<p class="exp">${esc(it.expect)}</p>`:""}${(dl||exp)&&it.expect?`<p class="exp">${esc(it.expect)}</p>`:""}</div>
@@ -572,13 +598,13 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
     const myCount=ITEMS.filter(i=>mine[i.name]).length;
     const chip=document.querySelector('.chip[data-s="mine"]');if(chip)chip.textContent=myCount?`My list (${myCount})`:"My list";
     if(SV){
-      const sh=ITEMS.filter(i=>SHARED.has(code(i.name)));const m=sh.filter(i=>i.t==="m").length,w=sh.filter(i=>i.t==="w").length,jn=sh.filter(i=>i.t==="j").length;
+      const sh=ITEMS.filter(i=>SHARED.has(code(i.name)));const m=sh.filter(i=>i.t==="m").length,w=sh.filter(i=>i.t==="w").length,jn=sh.filter(i=>i.t==="j").length,on=sh.filter(i=>i.t==="o").length;
       L.hidden=false;
-      L.innerHTML=`<span>You are viewing a <b>shared list</b>: ${m} moot${m===1?"":"s"}, ${w} writing competition${w===1?"":"s"} and ${jn} journal submission${jn===1?"":"s"}. Switch tabs to see them all.</span><button class="lb" data-act="saveshared">Save to my list</button><button class="lb ghost" data-act="icsshared">Add all to calendar</button><button class="lb ghost" data-act="exitshared">Show all competitions</button>`;
+      L.innerHTML=`<span>You are viewing a <b>shared list</b>: ${m} moot${m===1?"":"s"}, ${w} writing competition${w===1?"":"s"}, ${jn} journal submission${jn===1?"":"s"} and ${on} opportunit${on===1?"y":"ies"}. Switch tabs to see them all.</span><button class="lb" data-act="saveshared">Save to my list</button><button class="lb ghost" data-act="icsshared">Add all to calendar</button><button class="lb ghost" data-act="exitshared">Show all competitions</button>`;
       return;
     }
     L.hidden=false;
-    if(!myCount){L.innerHTML=`<span><b>My list.</b> Tap <b>☆ Save</b> on any competition to build your list. Then add every deadline to your calendar or share the list with your team.</span>`;return;}
+    if(!myCount){L.innerHTML=`<span><b>My list.</b> Tap <b>☆ Save</b> on any entry to build your list. Then add every deadline to your calendar or share the list with your team.</span>`;return;}
     L.innerHTML=`<span><b>My list: ${myCount}</b> saved in this browser.${S!=="mine"?` <a href="#" data-act="showmine">Show only my list</a>`:""}</span><button class="lb" data-act="icsmine">Add my list to calendar</button><button class="lb ghost" data-act="share">Copy share link</button>`;
   }
   document.getElementById("listbar").addEventListener("click",e=>{
@@ -632,12 +658,12 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
     const pk=M[peak], pd=new Date(pk.y,pk.m-(T==="m"?2:1),T==="m"?1:15);
     const quiet=M.reduce((a,x,i)=>(x.dl+x.rd+x.op)<(M[a].dl+M[a].rd+M[a].op)?i:a,0);
     const rp=M.reduce((a,x,i)=>x.rd>M[a].rd?i:a,0);
-    document.getElementById("busylead").textContent=`${T==="m"?"Moots":T==="j"?"Journal calls":"Writing calls"} over the next 12 months. Confirmed dates plus dates expected from past cycles.`;
+    document.getElementById("busylead").textContent=`${T==="m"?"Moots":T==="j"?"Journal calls":T==="o"?"Opportunities":"Writing calls"} over the next 12 months. Confirmed dates plus dates expected from past cycles.`;
     document.getElementById("advice").innerHTML=
       `<div><b>Peak deadlines</b>${MONL[pk.m]} ${pk.y}: ${pk.dl} deadline${pk.dl===1?"":"s"}.</div>`+
-      `<div class="prep"><b>Start preparing</b>${T==="m"?"Early":"Mid"} ${MONL[pd.getMonth()]} ${pd.getFullYear()}. ${T==="m"?"A memorial takes eight to ten weeks.":T==="j"?"An article takes eight to twelve weeks.":"An essay takes about six weeks."}</div>`+
+      `<div class="prep"><b>Start preparing</b>${T==="m"?"Early":"Mid"} ${MONL[pd.getMonth()]} ${pd.getFullYear()}. ${T==="m"?"A memorial takes eight to ten weeks.":T==="j"?"An article takes eight to twelve weeks.":T==="o"?"References and transcripts take time.":"An essay takes about six weeks."}</div>`+
       `<div><b>${T==="m"?"Peak oral rounds":T==="j"?"Peak publication":"Peak results"}</b>${M[rp].rd?`${MONL[M[rp].m]} ${M[rp].y}: ${M[rp].rd} on the calendar.`:"None tracked yet."}</div>`+
-      `<div><b>Quietest month</b>${MONL[M[quiet].m]} ${M[quiet].y}. ${T==="j"?"Read past issues of the journals you target.":"Read past problems and winning "+(T==="m"?"memorials":"essays")+"."}</div>`;
+      `<div><b>Quietest month</b>${MONL[M[quiet].m]} ${M[quiet].y}. ${T==="j"?"Read past issues of the journals you target.":T==="o"?"Update your CV and ask for your references.":"Read past problems and winning "+(T==="m"?"memorials":"essays")+"."}</div>`;
   }
 
   /* calendar */
@@ -677,7 +703,14 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
   function pulseNote(){const r=bpm();document.getElementById("pulsenote").textContent=r>=110?"Deadline within a week":r>=92?"Deadline within three weeks":"Steady";}
 
   const TOPICS=["General", "Space and Aviation", "Technology, AI and Data", "Intellectual Property", "Arbitration and ADR", "Telecom and Media", "International Law", "Human Rights", "Constitutional and Administrative", "Criminal Law and Evidence", "Private and Commercial", "Land and Property", "Family Law", "Tax Law", "Labour Law", "History, Development and Profession", "Environment and Climate", "Energy, Oil and Gas", "Health Law", "Gender and the Law", "Refugee and Migration", "Sports Law", "Competition Law", "African Trade and Integration"];
+  function renderGroups(){
+    const box=document.getElementById("groups"); box.hidden=T!=="o"; if(T!=="o")return;
+    const O=ITEMS.filter(i=>i.t==="o");
+    box.innerHTML=`<button class="tchip" data-og="any" aria-pressed="${OG==="any"}">All<span>${O.length}</span></button>`+
+      ["Fellowships","Scholarships","Early Careers"].map(g=>`<button class="tchip" data-og="${g}" aria-pressed="${OG===g}">${g}<span>${O.filter(i=>i.g===g).length}</span></button>`).join("");
+  }
   function renderTopics(){
+    renderGroups();
     const box=document.getElementById("topics");
     if(T!=="j"){box.hidden=true;return;}
     box.hidden=false;
@@ -685,11 +718,11 @@ footer{font-size:15px;color:var(--muted);padding-bottom:48px}
     box.innerHTML=`<span class="tl">Topic</span><button class="tchip" data-tp="any" aria-pressed="${TP==="any"}">All topics<span>${J.length}</span></button>`+
       TOPICS.map(tp=>`<button class="tchip" data-tp="${esc(tp)}" aria-pressed="${TP===tp}">${tp==="General"?"General (any topic)":esc(tp)}<span>${c(tp)}</span></button>`).join("");
   }
-  document.addEventListener("click",e=>{const b=e.target.closest(".tchip");if(!b)return;TP=b.dataset.tp;renderTopics();renderBoard();});
+  document.addEventListener("click",e=>{const b=e.target.closest(".tchip");if(!b)return;if(b.dataset.og)OG=b.dataset.og;else TP=b.dataset.tp;renderTopics();renderBoard();});
   function all(){header();ticker();kpis();renderYear();renderBoard();renderBusy();renderCal();pulseNote();}
 
   /* events */
-  addEventListener("hashchange",()=>{if(!["#moots","#writing","#journals"].includes(location.hash))return;T=fromHash();OPEN.clear();all();});
+  addEventListener("hashchange",()=>{if(!["#moots","#writing","#journals","#opportunities"].includes(location.hash))return;T=fromHash();OPEN.clear();all();});
   document.querySelectorAll(".yr").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;Y=+b.dataset.y;renderYear();renderCal();}));
   document.getElementById("months").addEventListener("click",e=>{const b=e.target.closest(".mcol");if(!b)return;document.getElementById("m-"+b.dataset.m).scrollIntoView({behavior:still?"auto":"smooth",block:"start"});});
   document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{S=b.dataset.s;if(SV){SV=false;history.replaceState(null,"",location.pathname+location.hash);}document.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b));renderBoard();}));
